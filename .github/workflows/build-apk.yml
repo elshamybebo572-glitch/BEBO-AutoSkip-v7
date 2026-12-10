@@ -1,0 +1,362 @@
+--- FILE: .github/workflows/build-apk.yml ---
+name: Build BEBO AutoSkip APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: wrapper
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Assemble Debug & Release APK
+        run: ./gradlew assembleDebug assembleRelease
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BEBO-AutoSkip-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BEBO-AutoSkip-Release-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+--- FILE: settings.gradle ---
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "BEBO AutoSkip"
+include ':app'
+
+--- FILE: build.gradle ---
+plugins {
+    id 'com.android.application' version '8.3.2' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.23' apply false
+}
+
+--- FILE: gradle.properties ---
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+
+--- FILE: gradle/wrapper/gradle-wrapper.properties ---
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.6-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+--- FILE: gradlew ---
+#!/usr/bin/env sh
+APP_HOME=\$(pwd -P)
+GRADLE_VERSION="8.6"
+GRADLE_ZIP_URL="https://services.gradle.org/distributions/gradle-\${GRADLE_VERSION}-bin.zip"
+DIST_DIR="\${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists/gradle-${GRADLE_VERSION}-bin"
+
+if [ ! -d "\$DIST_DIR" ]; then
+  mkdir -p "\$DIST_DIR"
+  TMP_ZIP="/tmp/gradle-\${GRADLE_VERSION}-bin.zip"
+  echo "Downloading Gradle \${GRADLE_VERSION}..."
+  curl -fsSL "$GRADLE_ZIP_URL" -o "$TMP_ZIP" || wget -q "$GRADLE_ZIP_URL" -O "$TMP_ZIP"
+  unzip -qo "$TMP_ZIP" -d "$DIST_DIR"
+  rm -f "\$TMP_ZIP"
+fi
+
+GRADLE_BIN=$(find "$DIST_DIR" -maxdepth 3 -type f -name "gradle" | head -n 1)
+if [ -z "\$GRADLE_BIN" ]; then
+  echo "Error: Could not locate gradle binary." >&2
+  exit 1
+fi
+chmod +x "\$GRADLE_BIN"
+exec "$GRADLE_BIN" "$@"
+
+--- FILE: app/build.gradle ---
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.bebo.autoskip'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.bebo.autoskip"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.cardview:cardview:1.0.0'
+}
+
+--- FILE: app/proguard-rules.pro ---
+-keep class com.bebo.autoskip.** { *; }
+
+--- FILE: app/src/main/AndroidManifest.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_logo_eagle_bebo"
+        android:roundIcon="@drawable/ic_logo_eagle_bebo"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.BEBOAutoSkip">
+
+        <activity
+            android:name=".SplashActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BEBOAutoSkip.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".AutoSkipAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".FloatingBubbleService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+    </application>
+</manifest>
+
+--- FILE: app/src/main/res/xml/accessibility_service_config.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagRequestEnhancedWebAccessibility"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="120"
+    android:description="@string/accessibility_service_description" />
+
+--- FILE: app/src/main/res/drawable/ic_logo_eagle_bebo.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <path
+        android:pathData="M100,10 A90,90 0 1,1 99.9,10 Z"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="5"
+        android:fillColor="#09090C" />
+    <path
+        android:pathData="M100,18 A82,82 0 1,1 99.9,18 Z"
+        android:strokeColor="#5B21B6"
+        android:strokeWidth="3.5"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M100,24 A76,76 0 1,1 99.9,24 Z"
+        android:strokeColor="#F3D268"
+        android:strokeWidth="2"
+        android:fillColor="#00000000" />
+
+    <path
+        android:fillColor="#FFD859"
+        android:pathData="M100,32 L113,49 L106,54 L109,65 L91,65 L94,54 L87,49 Z" />
+
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M90,68 C64,48 26,52 10,76 C32,74 50,82 65,96 L92,84 Z" />
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M110,68 C136,48 174,52 190,76 C168,74 150,82 135,96 L108,84 Z" />
+
+    <path
+        android:fillColor="#B89128"
+        android:pathData="M86,84 L114,84 L109,105 L91,105 Z" />
+
+    <path
+        android:fillColor="#141108"
+        android:strokeColor="#FFD859"
+        android:strokeWidth="2.5"
+        android:pathData="M24,104 L176,104 L170,138 L30,138 Z" />
+
+    <path
+        android:fillColor="#FFD859"
+        android:pathData="M45,111 H60 Q65,111 65,116 Q65,119 62,120.5 Q66,122 66,126 Q66,131 60,131 H45 Z M51,115.5 V118.5 H58.5 Q60,118.5 60,117 Q60,115.5 58.5,115.5 Z M51,123 V126.5 H59 Q60.5,126.5 60.5,124.7 Q60.5,123 59,123 Z" />
+    <path
+        android:fillColor="#FFD859"
+        android:pathData="M73,111 H91 V115.5 H79 V118.8 H89 V123 H79 V126.5 H91 V131 H73 Z" />
+    <path
+        android:fillColor="#FFD859"
+        android:pathData="M98,111 H113 Q118,111 118,116 Q118,119 115,120.5 Q119,122 119,126 Q119,131 113,131 H98 Z M104,115.5 V118.5 H111.5 Q113,118.5 113,117 Q113,115.5 111.5,115.5 Z M104,123 V126.5 H112 Q113.5,126.5 113.5,124.7 Q113.5,123 112,123 Z" />
+    <path
+        android:fillColor="#FFD859"
+        android:fillType="evenOdd"
+        android:pathData="M136,110.5 A10.5,10.5 0 1,1 135.9,110.5 Z M136,115.8 A5.2,5.2 0 1,0 136.1,115.8 Z" />
+
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M88,140 L112,140 L106,166 L100,156 L94,166 Z" />
+</vector>
+
+--- FILE: app/src/main/res/drawable/bg_dark_luxury.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:startColor="#09090C"
+        android:centerColor="#121218"
+        android:endColor="#0A0A0D" />
+</shape>
+
+--- FILE: app/src/main/res/drawable/bg_card_dark.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#17171E" />
+    <stroke
+        android:width="1dp"
+        android:color="#2E2A1B" />
+    <corners android:radius="16dp" />
+</shape>
+
+--- FILE: app/src/main/res/drawable/bg_toggle_on.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#16A34A" />
+    <corners android:radius="24dp" />
+</shape>
+
+--- FILE: app/src/main/res/drawable/bg_toggle_off.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#2A2A35" />
+    <stroke
+        android:width="1dp"
+        android:color="#474759" />
+    <corners android:radius="24dp" />
+</shape>
+
+--- FILE: app/src/main/res/drawable/bg_badge_live.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#143320" />
+    <stroke
+        android:width="1.5dp"
+        android:color="#22C55E" />
+    <corners android:radius="20dp" />
+</shape>
+
+--- FILE: app/src/main/res/drawable/bg_badge_offline.xml ---
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#361418" />
+    <stroke
+        android:width="1.5dp"
+        android:color="#EF4444" />
+    <corners android:radius="20
