@@ -1,4 +1,3 @@
---- FILE: .github/workflows/build-apk.yml ---
 name: Build BEBO AutoSkip APK
 
 on:
